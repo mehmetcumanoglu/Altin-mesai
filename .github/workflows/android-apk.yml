@@ -1,4 +1,4 @@
-name: Altin Mesai APK
+name: Nako Depo Mesai Takip APK
 
 on:
   workflow_dispatch:
@@ -9,16 +9,14 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
-
     steps:
       - name: Projeyi indir
         uses: actions/checkout@v4
 
-      - name: ZIP dosyasını aç
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y unzip
-          unzip -q AltinMesai_Android_Projesi.zip -d android-source
+      - name: Node.js kur
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
 
       - name: Java 17 kur
         uses: actions/setup-java@v4
@@ -26,21 +24,31 @@ jobs:
           distribution: temurin
           java-version: 17
 
-      - name: Gradle ile APK oluştur
+      - name: Android projesini hazirla
         run: |
-          GRADLEW=$(find android-source -name gradlew -type f | head -n 1)
-          if [ -z "$GRADLEW" ]; then
-            echo "Gradle dosyası bulunamadı"
+          sudo apt-get update
+          sudo apt-get install -y unzip
+          unzip -q AltinMesai_Android_Projesi.zip -d android-source
+          PROJECT_DIR="$(find android-source -name package.json -type f | head -n 1 | xargs dirname)"
+          if [ -z "$PROJECT_DIR" ]; then
+            echo "package.json bulunamadi"
             exit 1
           fi
-          PROJECT_DIR=$(dirname "$GRADLEW")
           cd "$PROJECT_DIR"
+          npm install
+          npx cap add android
+          npx cap sync android
+          echo "ANDROID_PROJECT=$PROJECT_DIR/android" >> "$GITHUB_ENV"
+
+      - name: Gradle ile APK olustur
+        run: |
+          cd "$ANDROID_PROJECT"
           chmod +x gradlew
           ./gradlew assembleDebug
 
-      - name: APK dosyasını hazırla
+      - name: APK dosyasini yukle
         uses: actions/upload-artifact@v4
         with:
-          name: Altin-Mesai-APK
-          path: android-source/**/build/outputs/apk/debug/*.apk
+          name: Nako-Depo-Mesai-Takip-APK
+          path: ${{ env.ANDROID_PROJECT }}/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
